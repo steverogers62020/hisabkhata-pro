@@ -3,3 +3,6 @@
 Thumbs.db
 node_modules/
 *.log
+
+# Local dev tooling (not part of the shipped PWA)
+.claude/
