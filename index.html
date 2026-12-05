@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#059669" />
+  <title>হিসাবখাতা প্রো - স্মার্ট দোকান ম্যানেজমেন্ট</title>
+  <meta name="description" content="১০০% অফলাইন, সম্পূর্ণ ফ্রি দোকান খাতা ও ইনভেন্টরি ম্যানেজমেন্ট অ্যাপ। বিক্রি, বাকি খাতা, স্টক এবং ক্যাশবক্স ম্যানেজ করুন।" />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="hisabkhata-pro-icon-512x512.png" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+  <!-- ক্যামেরা বারকোড স্ক্যানার লাইব্রেরি (ফ্রি CDN) -->
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+</head>
+<body>
+
+  <!-- ১. অনবোর্ডিং স্ক্রিন (প্রথমবার ব্যবহারের জন্য) -->
+  <div id="onboarding-screen" class="modal-overlay hidden">
+    <div class="card onboarding-card">
+      <div class="brand-badge">হিসাবখাতা প্রো</div>
+      <h2>আপনার ডিজিটাল দোকান চালু করুন</h2>
+      <p class="sub-text">১০০% অফলাইন • নিরাপদ • সম্পূর্ণ ফ্রি</p>
+      
+      <input type="text" id="setup-shop-name" placeholder="দোকানের নাম (যেমন: মায়ের দোয়া স্টোর)" required />
+      <select id="setup-shop-type">
+        <option value="মুদি ও জেনারেল স্টোর">মুদি ও জেনারেল স্টোর</option>
+        <option value="মিনি সুপারশপ">মিনি সুপারশপ</option>
+        <option value="ফার্মেসি / মেডিসিন">ফার্মেসি / মেডিসিন</option>
+        <option value="হার্ডওয়্যার / ইলেকট্রনিক্স">হার্ডওয়্যার / ইলেকট্রনিক্স</option>
+        <option value="অন্যান্য খুচরা ব্যবসা">অন্যান্য খুচরা ব্যবসা</option>
+      </select>
+      <input type="tel" id="setup-mobile" placeholder="মোবাইল নম্বর (রসিদে দেখানোর জন্য)" />
+      <input type="password" id="setup-pin" maxlength="4" inputmode="numeric" placeholder="৪ ডিজিটের গোপন মালিক পিন (যেমন: 1234)" required />
+      
+      <button class="btn btn-primary btn-block" onclick="completeOnboarding()">দোকান শুরু করুন 🚀</button>
+      
+      <div class="divider">অথবা আগের ব্যাকআপ থাকলে</div>
+      <label class="btn btn-outline btn-block">
+        📂 ব্যাকআপ ফাইল রিস্টোর করুন (.json)
+        <input type="file" accept=".json" onchange="restoreBackup(event)" hidden />
+      </label>
+    </div>
+  </div>
+
+  <!-- ২. মেইন অ্যাপ কন্টেইনার -->
+  <div id="app-container" class="hidden">
+    <!-- টপ হেডার -->
+    <header class="app-header">
+      <div>
+        <h1 id="header-shop-name">দোকানের নাম</h1>
+        <span id="role-badge" class="badge owner">👑 মালিক মোড</span>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" onclick="togglePrivacyBlur()" title="টাকা লুকান/দেখুন">👁️</button>
+        <button class="icon-btn" onclick="toggleStaffMode()" title="মালিক/স্টাফ মোড পরিবর্তন">🔒</button>
+      </div>
+    </header>
+
+    <!-- ড্যাশবোর্ড সামারি কার্ড -->
+    <section class="summary-grid">
+      <div class="stat-card">
+        <span>আজকের বিক্রি</span>
+        <strong class="sensitive-data" id="dash-sales">৳ ০</strong>
+      </div>
+      <div class="stat-card profit-card owner-only">
+        <span>আজকের নিট লাভ</span>
+        <strong class="sensitive-data" id="dash-profit">৳ ০</strong>
+      </div>
+      <div class="stat-card due-card">
+        <span>মোট কাস্টমার বাকি</span>
+        <strong class="sensitive-data" id="dash-due">৳ ০</strong>
+      </div>
+      <div class="stat-card cash-card">
+        <span>ক্যাশবক্স ব্যালেন্স</span>
+        <strong class="sensitive-data" id="dash-cash">৳ ০</strong>
+      </div>
+    </section>
+
+    <!-- স্মার্ট অ্যালার্ট বার (লো-স্টক ও এক্সপায়ারি) -->
+    <div id="alert-banner" class="alert-banner hidden"></div>
+
+    <!-- নেভিগেশন ট্যাব -->
+    <nav class="tab-nav">
+      <button class="tab-btn active" onclick="switchTab('pos', this)">🛒 নতুন বিক্রি</button>
+      <button class="tab-btn" onclick="switchTab('khata', this)">📒 বাকি খাতা</button>
+      <button class="tab-btn" onclick="switchTab('stock', this)">📦 স্টক ও পণ্য</button>
+      <button class="tab-btn" onclick="switchTab('more', this)">⚙️ ব্যাকআপ ও সেটিংস</button>
+    </nav>
+
+    <!-- ট্যাব ১: POS বিক্রি ও বিলিং -->
+    <main id="tab-pos" class="tab-content active">
+      <div class="card">
+        <div class="pos-search-row">
+          <input type="text" id="pos-search" placeholder="পণ্যের নাম বা বারকোড লিখুন..." onkeyup="renderPosProducts()" />
+          <button class="btn btn-scan" onclick="startBarcodeScanner('pos')">📷 স্ক্যান</button>
+        </div>
+        <div id="scanner-container-pos" class="scanner-box hidden"></div>
+        <div id="pos-product-list" class="quick-grid"></div>
+      </div>
+
+      <!-- কার্ট / বর্তমান বিল -->
+      <div class="card cart-card">
+        <h3>🧾 বর্তমান বিল / রসিদ</h3>
+        <div id="cart-items" class="cart-list">
+          <p class="empty-msg">তালিকা থেকে পণ্য সিলেক্ট বা স্ক্যান করুন</p>
+        </div>
+        <div class="cart-total-row">
+          <span>সর্বমোট বিল:</span>
+          <strong id="cart-total">৳ ০</strong>
+        </div>
+        <div class="checkout-controls">
+          <select id="checkout-customer">
+            <option value="">নগদ কাস্টমার (Cash Sale)</option>
+          </select>
+          <select id="checkout-type">
+            <option value="cash">নগদ পেমেন্ট (Cash)</option>
+            <option value="due">বাকিতে বিক্রি (Due/Khata)</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-block" onclick="completeSale()">✅ বিক্রি সম্পন্ন ও রসিদ তৈরি</button>
+      </div>
+    </main>
+
+    <!-- ট্যাব ২: ডিজিটাল বাকি খাতা -->
+    <main id="tab-khata" class="tab-content">
+      <div class="card">
+        <h3>➕ নতুন কাস্টমার / বাকি যোগ করুন</h3>
+        <div class="form-row">
+          <input type="text" id="cust-name" placeholder="কাস্টমারের নাম" />
+          <input type="tel" id="cust-phone" placeholder="মোবাইল (যেমন: 017...)" />
+        </div>
+        <button class="btn btn-primary btn-block" onclick="addCustomer()">কাস্টমার সেভ করুন</button>
+      </div>
+      <div id="customer-list" class="list-container"></div>
+    </main>
+
+    <!-- ট্যাব ৩: স্টক ও ইনভেন্টরি -->
+    <main id="tab-stock" class="tab-content">
+      <div class="card owner-only">
+        <h3>➕ নতুন পণ্য স্টকে যোগ করুন</h3>
+        <div class="pos-search-row">
+          <input type="text" id="prod-barcode" placeholder="বারকোড (ঐচ্ছিক)" />
+          <button class="btn btn-scan" onclick="startBarcodeScanner('stock')">📷 স্ক্যান</button>
+        </div>
+        <div id="scanner-container-stock" class="scanner-box hidden"></div>
+        <input type="text" id="prod-name" placeholder="পণ্যের নাম (যেমন: মিনিকেট চাল ১ কেজি)" />
+        <div class="form-row">
+          <input type="number" id="prod-buy" placeholder="ক্রয়মূল্য (৳)" />
+          <input type="number" id="prod-sell" placeholder="বিক্রয়মূল্য (৳)" />
+        </div>
+        <div class="form-row">
+          <input type="number" id="prod-qty" placeholder="মজুদ পরিমাণ (Qty)" />
+          <input type="date" id="prod-expiry" title="মেয়াদোত্তীর্ণের তারিখ" />
+        </div>
+        <button class="btn btn-primary btn-block" onclick="addProduct()">পণ্য সেভ করুন</button>
+      </div>
+      <div id="stock-list" class="list-container"></div>
+    </main>
+
+    <!-- ট্যাব ৪: ক্যাশবক্স, ব্যাকআপ ও সেটিংস -->
+    <main id="tab-more" class="tab-content">
+      <div class="card">
+        <h3>💸 দৈনিক খরচ এন্ট্রি (ক্যাশবক্স থেকে বাদ যাবে)</h3>
+        <div class="form-row">
+          <input type="text" id="exp-note" placeholder="খরচের বিবরণ (যেমন: নাস্তা/ভাড়া)" />
+          <input type="number" id="exp-amount" placeholder="টাকা (৳)" />
+        </div>
+        <button class="btn btn-danger btn-block" onclick="addExpense()">খরচ যোগ করুন</button>
+      </div>
+
+      <div class="card">
+        <h3>☁️ ফ্রি ডেটা ব্যাকআপ ও রিস্টোর</h3>
+        <p class="sub-text">আপনার সব হিসাব নিরাপদ রাখতে ফাইলটি ডাউনলোড করে Google Drive বা WhatsApp-এ সেভ রাখুন।</p>
+        <button class="btn btn-primary btn-block" onclick="downloadBackup()">⬇️ ব্যাকআপ ডাউনলোড করুন (.JSON)</button>
+        <label class="btn btn-outline btn-block" style="margin-top:10px;">
+          ⬆️ ব্যাকআপ রিস্টোর করুন (.JSON)
+          <input type="file" accept=".json" onchange="restoreBackup(event)" hidden />
+        </label>
+      </div>
+    </main>
+  </div>
+
+  <!-- ৩. ডিজিটাল রসিদ পপআপ মোডাল -->
+  <div id="receipt-modal" class="modal-overlay hidden">
+    <div class="card receipt-box">
+      <div id="receipt-print-area">
+        <h2 id="rec-shop">দোকানের নাম</h2>
+        <p id="rec-phone">মোবাইল: </p>
+        <p id="rec-date">তারিখ: </p>
+        <hr />
+        <div id="rec-items"></div>
+        <hr />
+        <h3 id="rec-total">সর্বমোট: ৳ ০</h3>
+        <p id="rec-status">পেমেন্ট: নগদ</p>
+        <p class="rec-footer">ধন্যবাদ! আবার আসবেন।</p>
+      </div>
+      <div class="form-row" style="margin-top:12px;">
+        <button class="btn btn-primary" onclick="window.print()">🖨️ প্রিন্ট / PDF</button>
+        <button class="btn btn-whatsapp" onclick="shareReceiptWhatsApp()">📲 WhatsApp শেয়ার</button>
+      </div>
+      <button class="btn btn-outline btn-block" style="margin-top:8px;" onclick="closeReceiptModal()">বন্ধ করুন</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

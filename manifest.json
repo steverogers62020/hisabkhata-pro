@@ -1,0 +1,18 @@
+{
+  "name": "হিসাবখাতা প্রো - স্মার্ট দোকান ম্যানেজমেন্ট",
+  "short_name": "হিসাবখাতা প্রো",
+  "description": "১০০% অফলাইন, সম্পূর্ণ ফ্রি দোকান খাতা ও ইনভেন্টরি ম্যানেজমেন্ট অ্যাপ।",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#059669",
+  "icons": [
+    {
+      "src": "hisabkhata-pro-icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
