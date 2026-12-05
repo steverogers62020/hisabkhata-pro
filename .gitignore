@@ -1,11 +1,5 @@
-# Local dev tooling (not part of the shipped PWA)
-.claude/
-
-# OS / editor noise
+.vercel
 .DS_Store
 Thumbs.db
-*.log
 node_modules/
-
-# Vercel (only generated at deploy time)
-.vercel/
+*.log
